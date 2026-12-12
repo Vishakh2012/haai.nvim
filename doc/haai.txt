@@ -1,0 +1,95 @@
+*haai.txt*  Ask an AI assistant about selected code, in Neovim.
+
+==============================================================================
+INTRODUCTION                                                    *haai-intro*
+
+haai opens a floating chat window. Whatever you have selected (or the
+line under the cursor) is captured — with file path, range, diagnostics
+and LSP info — and sent with every question you ask. Answers stream
+into the window as Markdown.
+
+Requirements: Neovim 0.11+, and either the `opencode` CLI or an
+OpenAI-compatible HTTP endpoint. render-markdown.nvim is optional.
+
+==============================================================================
+SETUP                                                           *haai-setup*
+
+Basic (OpenCode CLI): >
+
+    require("haai").setup({
+      transport = { type = "opencode" },
+    })
+<
+OpenAI-compatible endpoint (e.g. llama.cpp): >
+
+    require("haai").setup({
+      model = "qwen2.5-coder-3b-instruct",
+      transport = {
+        type = "http",
+        endpoint = "http://127.0.0.1:8080/v1/chat/completions",
+        -- api_key = "...",
+      },
+    })
+<
+Options                                                     *haai-options*
+
+system_prompt (string|false|nil)
+    Prepended to every request. `false` or "" disables the default.
+
+context.lsp (boolean, default true)
+    Include attached LSP client names and the enclosing symbol.
+
+context.surrounding_lines (integer, default 5)
+    Lines of surrounding code included around the selection. 0 = off.
+
+context.max_context_chars (integer, default 12000)
+    Cap on rendered context size; overlong context is truncated with a note.
+
+context.refresh_on_submit (boolean, default true)
+    Re-read the captured range before every query so follow-ups see edits.
+
+transport.type ("opencode" | "http", default "http")
+    Backend selection. OpenCode options: command, agent (default
+    "plan"), model, auto_approve, persist_session (default true),
+    timeout_ms, extra_args.
+
+model / temperature / max_tokens
+    HTTP provider settings. temperature defaults to 0.2.
+
+==============================================================================
+USAGE                                                         *haai-usage*
+
+<leader>h (Normal/Visual)                                       *haai-open*
+    Open (or focus) the chat, capturing the visual selection, or the
+    cursor line in Normal mode. Pressing it again with a new selection
+    replaces the context.
+
+:Haai                                                            *:Haai*
+    Same as <leader>h. Accepts a range: `:'<,'>Haai` captures the
+    marked lines even though visual mode has exited.
+
+:HaaiReset                                                      *:HaaiReset*
+    Reset the backend session (e.g. OpenCode conversation history).
+
+Inside the chat:
+    <Enter>   submit the question in the input box
+    <Esc>, q  close the chat (cancels a running request)
+    <Ctrl-C>  cancel the running request
+
+Questions appear in a light box, answers in a dark box, streamed. A
+spinner at the bottom of the transcript shows elapsed time until the
+full response arrives.
+
+==============================================================================
+API                                                              *haai-api*
+
+require("haai").setup(opts)                   See *haai-setup*.
+require("haai").open(opts)                    Open/focus the chat.
+require("haai").ask(prompt, context, handlers)
+    Headless ask. `context` is nil, a string, or a HaaiContext table
+    (see lua/haai/context.lua). `handlers` may provide on_chunk(text)
+    and on_done(err) for streaming; without them, returns text, err.
+require("haai").reset()                       Reset the backend session.
+
+==============================================================================
+vim:tw=78:ts=8:ft=help:norl:

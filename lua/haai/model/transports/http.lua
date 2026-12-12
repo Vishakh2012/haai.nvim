@@ -11,7 +11,7 @@ function M.new(opts)
   return self
 end
 
-function M:request(body)
+local function build_args(self, body)
   local args = {
     "curl",
     "-sS",
@@ -29,10 +29,10 @@ function M:request(body)
     table.insert(args, "Authorization: Bearer " .. self.api_key)
   end
 
-  local result = vim.system(args, {
-    text = true,
-  }):wait()
+  return args
+end
 
+local function decode(result)
   if result.code ~= 0 then
     return nil, result.stderr
   end
@@ -40,10 +40,34 @@ function M:request(body)
   local ok, response = pcall(vim.json.decode, result.stdout)
 
   if not ok then
-    return nil, "Invalid JSON response: " .. result.stdout
+    return nil, "Invalid JSON response: " .. tostring(result.stdout)
   end
 
   return response, nil
+end
+
+function M:request(body)
+  local result = vim.system(build_args(self, body), {
+    text = true,
+  }):wait()
+
+  return decode(result)
+end
+
+function M:request_async(body, callback)
+  local job = vim.system(build_args(self, body), {
+    text = true,
+  }, function(result)
+    callback(decode(result))
+  end)
+
+  return {
+    cancel = function()
+      pcall(function()
+        job:kill(15)
+      end)
+    end,
+  }
 end
 
 return M

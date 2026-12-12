@@ -1,38 +1,47 @@
+--- Input field window: a bordered float directly below the content
+--- window, spanning the same columns.
 local state = require("haai.ui.float.state").state
 
 local M = {}
 
+local INPUT_HEIGHT = 3
+
+-- Alignment is relative to the parent window's text area: col=0 would
+-- place the input frame one cell right of the content frame (terminal
+-- capture shows content border [10..91] vs input [11..92]). col=-1 puts
+-- both frames -- and therefore both text areas -- on identical columns.
+local function win_config(parent_win)
+    local parent = vim.api.nvim_win_get_config(parent_win)
+    return {
+        relative = "win",
+        win = parent_win,
+        width = parent.width,
+        height = INPUT_HEIGHT,
+        row = parent.height + 2,
+        col = -1,
+        style = "minimal",
+        border = "rounded",
+    }
+end
+
 function M.create(parent_win)
-    local config = vim.api.nvim_win_get_config(parent_win)
-
-    local width = config.width - 4
-    local height = 3
-
     local buf = vim.api.nvim_create_buf(false, true)
 
     vim.bo[buf].buftype = "nofile"
     vim.bo[buf].bufhidden = "wipe"
     vim.bo[buf].swapfile = false
     vim.bo[buf].filetype = "haai-input"
+    vim.b[buf].haai_role = "input"
 
-    local win = vim.api.nvim_open_win(
-        buf,
-        false,
-        {
-            relative = "win",
-            win = parent_win,
-            width = width,
-            height = height,
-            row = config.height - height - 2,
-            col = 2,
-            style = "minimal",
-            border = "rounded",
-        }
-    )
+    local win = vim.api.nvim_open_win(buf, false, win_config(parent_win))
 
     vim.wo[win].wrap = true
     vim.wo[win].linebreak = true
     vim.wo[win].breakindent = true
+    -- Match the content window so global sign/fold column settings cannot
+    -- shift this window's text area relative to the boxes above.
+    vim.wo[win].signcolumn = "no"
+    vim.wo[win].foldcolumn = "0"
 
     vim.api.nvim_buf_set_lines(
         buf,
@@ -55,24 +64,7 @@ function M.resize(parent_win)
         return
     end
 
-    local config = vim.api.nvim_win_get_config(parent_win)
-
-    local width = config.width - 4
-    local height = 3
-
-    vim.api.nvim_win_set_config(
-        state.input_win,
-        {
-            relative = "win",
-            win = parent_win,
-            width = width,
-            height = height,
-            row = config.height - height - 2,
-            col = 2,
-            style = "minimal",
-            border = "rounded",
-        }
-    )
+    vim.api.nvim_win_set_config(state.input_win, win_config(parent_win))
 end
 
 function M.clear()
